@@ -93,4 +93,6 @@ import "unknwn.idl";
 	HRESULT SetApiKey([in] LONG64 dwProvider, [in] DWORD cbKey, [in, size_is(cbKey)] BYTE* wszKey);
 
 	HRESULT SetOpenIcons([in] LONG64 dwTaskbar, [in] LONG64 dwFlyout, [in] LONG64 bRefresh);
+
+	HRESULT SetOpenDisplay([in] LONG64 dwLayout, [in] LONG64 dwDays, [in] LONG64 dwTimeFormat, [in] LONG64 bRefresh);
 };

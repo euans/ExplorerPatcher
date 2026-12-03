@@ -423,6 +423,23 @@
 ;x 3 %R:1577%
 ;x 4 %R:1578%
 "WeatherOpenIconsFlyout"=dword:00000000
+;c 4 %R:1579%
+;x 3 %R:1580%
+;x 5 %R:1581%
+;x 7 %R:1582%
+;x 10 %R:1583%
+"WeatherForecastDays"=dword:00000005
+;c 3 %R:1584%
+;x 0 %R:1585%
+;x 1 %R:1586%
+;x 2 %R:1587%
+"WeatherTimeFormat"=dword:00000000
+;c 4 %R:1588%
+;x 0 %R:1589%
+;x 1 %R:1590%
+;x 2 %R:1591%
+;x 3 %R:1592%
+"WeatherLayout"=dword:00000000
 ;c 5 %R:1506%
 ;x 0 %R:1507%
 ;x 3 %R:1508%

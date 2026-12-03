@@ -192,3 +192,83 @@ test('spot checks', () => {
     assert.equal(clock12('12:05 AM'), 5);
     assert.equal(wallClock('2026-10-09T14:00:00-05:00'), Date.UTC(2026, 9, 9, 14, 0));
 });
+
+
+// ---- forecast days, visibility / UV / dew point, hourly extras (the flyout layouts)
+
+const pad = (n) => String(n).padStart(2, '0');
+const omIso = (i) => '2026-10-' + pad(9 + Math.floor(i / 24)) + 'T' + pad(i % 24) + ':00';
+const omHours = Array.from({ length: 72 }, (_, i) => i);
+const omReply = {
+    current: {
+        time: '2026-10-09T14:00', temperature_2m: 14, apparent_temperature: 12, relative_humidity_2m: 70, is_day: 1, precipitation: 0,
+        weather_code: 3, pressure_msl: 1012, wind_speed_10m: 12, wind_direction_10m: 200, wind_gusts_10m: 25
+    },
+    hourly: {
+        time: omHours.map(omIso), temperature_2m: omHours.map(i => 10 + (i % 24) / 4), precipitation_probability: omHours.map(() => 20),
+        precipitation: omHours.map(i => i / 100), weather_code: omHours.map(() => 3), is_day: omHours.map(i => (i % 24 >= 7 && i % 24 < 19) ? 1 : 0),
+        wind_speed_10m: omHours.map(i => 10 + i % 5), visibility: omHours.map(i => 20000 + i * 100), uv_index: omHours.map(i => i % 24 === 14 ? 2.5 : 0),
+        dew_point_2m: omHours.map(() => 6.5)
+    },
+    daily: {
+        time: Array.from({ length: 10 }, (_, d) => '2026-10-' + pad(9 + d)), weather_code: Array(10).fill(3),
+        temperature_2m_max: Array(10).fill(15), temperature_2m_min: Array(10).fill(7), precipitation_probability_max: Array(10).fill(30)
+    }
+};
+
+test('Open-Meteo asks for the chosen number of days and fills visibility, UV index, dew point and hourly extras', async () => {
+    const calls = mockFetch([[/geocoding-api/, { body: { results: [{ name: 'Paris', latitude: 48.85, longitude: 2.35, country_code: 'FR', country: 'France', admin1: 'Ile-de-France' }] } }],
+        [/api\.open-meteo\.com/, { body: omReply }]]);
+    const m = await EPW.fetchWeather(cfg({ provider: 2, term: 'Paris', days: 7 }));
+    assert.match(calls.find(c => /^https:\/\/api\.open-meteo\.com/.test(c)), /forecast_days=7\b/);
+    assert.match(calls.find(c => /^https:\/\/api\.open-meteo\.com/.test(c)), /wind_gusts_10m/);
+    assert.equal(m.daily.length, 7);                         // the source gave 10, 7 were asked for
+    assert.equal(m.hourlyAll.length, 72);
+    assert.equal(m.hourly.length, 25);
+    assert.equal(m.visibilityKm, 21.4);                     // hour index 14: 20000 + 1400 m
+    assert.equal(m.uvIndex, 2.5);
+    assert.equal(m.dewPointC, 6.5);
+    assert.equal(m.dewPointEstimated, undefined);
+    assert.equal(m.gustKph, 25);
+    assert.equal(m.hourly[0].windKph, 14);
+    assert.equal(m.hourly[0].precipMm, 0.14);
+});
+
+test('the number of days is limited to 3, 5, 7 or 10 and defaults to 5', async () => {
+    for (const [asked, expected] of [[undefined, 5], [4, 5], [3, 3], [10, 10], ['7', 7]]) {
+        const calls = mockFetch([[/geocoding-api/, { body: { results: [{ name: 'Paris', latitude: 1, longitude: 2, country_code: 'FR', country: 'France' }] } }],
+            [/api\.open-meteo\.com/, { body: omReply }]]);
+        const m = await EPW.fetchWeather(cfg({ provider: 2, term: 'Paris', days: asked }));
+        assert.match(calls.find(c => /^https:\/\/api\.open-meteo\.com/.test(c)), new RegExp('forecast_days=' + Math.max(3, expected) + '\\b'));
+        assert.equal(m.daily.length, Math.min(10, expected), 'days asked: ' + asked);
+    }
+});
+
+test('dew point is calculated (and marked as an estimate) when the source has none', async () => {
+    const { dewPoint } = EPW._internal;
+    assert.ok(Math.abs(dewPoint(20, 50) - 9.26) < 0.05);
+    assert.equal(dewPoint(20, 0), null);
+    assert.equal(dewPoint(null, 50), null);
+    mockFetch([[/weather\?/, { body: Object.assign({}, owmCur, { visibility: 8000, wind: { speed: 5, deg: 200, gust: 10 } }) }], [/forecast/, { body: owmFc }]]);
+    const m = await EPW.fetchWeather(cfg());
+    assert.equal(m.dewPointEstimated, true);
+    assert.ok(Math.abs(m.dewPointC - dewPoint(14.2, 70)) < 0.01);
+    assert.equal(m.visibilityKm, 8);
+    assert.ok(Math.abs(m.gustKph - 36) < 0.01);
+    assert.equal(m.uvIndex, null);
+    assert.equal(m.hourlyAll.length, 5);
+    assert.ok('windKph' in m.hourly[0] && 'precipMm' in m.hourly[0]);
+});
+
+test('WeatherAPI.com asks for the chosen number of days and fills visibility, UV and dew point', async () => {
+    const withExtras = JSON.parse(JSON.stringify(wapi));
+    Object.assign(withExtras.current, { vis_km: 9, uv: 3, dewpoint_c: 4.5, gust_kph: 33 });
+    const calls = mockFetch([[/forecast\.json/, { body: withExtras }]]);
+    const m = await EPW.fetchWeather(cfg({ provider: 6, term: '', days: 10 }));
+    assert.match(calls[0], /days=10\b/);
+    assert.equal(m.visibilityKm, 9);
+    assert.equal(m.uvIndex, 3);
+    assert.equal(m.dewPointC, 4.5);
+    assert.equal(m.gustKph, 33);
+    assert.ok(m.hourly.length > 0);
+});

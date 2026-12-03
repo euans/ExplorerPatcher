@@ -62,6 +62,10 @@ typedef interface EPWeather
     LONG64 dwIconPack;
     LONG64 dwOpenIconsTaskbar; // interlocked, EP_WEATHER_OPENICONS_*
     LONG64 dwOpenIconsFlyout; // interlocked, EP_WEATHER_OPENICONS_*
+    LONG64 dwOpenLayout; // interlocked, EP_WEATHER_LAYOUT_*
+    LONG64 dwOpenDays; // interlocked, 3 / 5 / 7 / 10 forecast days (0 = not set yet, the page uses 5)
+    LONG64 dwOpenTimeFormat; // interlocked, EP_WEATHER_TIMEFMT_*
+    LONG64 dwPageHeight; // interlocked; height in css px the page asked for with its last result (0 = default)
     LONG64 dwZoomFactor;
     LONG64 bShowingErrorPage; // interlocked; only meaningful for the providers in ep_weather_provider_open.c
     LONG64 dwFetchFailures; // interlocked; consecutive failed fetches, drives the retry back-off
@@ -144,6 +148,7 @@ HRESULT STDMETHODCALLTYPE epw_Weather_GetLastUpdateTime(EPWeather* _this, LPSYST
 HRESULT STDMETHODCALLTYPE epw_Weather_SetProvider(EPWeather* _this, LONG64 dwProvider, LONG64 bRefresh);
 HRESULT STDMETHODCALLTYPE epw_Weather_SetApiKey(EPWeather* _this, LONG64 dwProvider, DWORD cbKey, LPCWSTR wszKey);
 HRESULT STDMETHODCALLTYPE epw_Weather_SetOpenIcons(EPWeather* _this, LONG64 dwTaskbar, LONG64 dwFlyout, LONG64 bRefresh);
+HRESULT STDMETHODCALLTYPE epw_Weather_SetOpenDisplay(EPWeather* _this, LONG64 dwLayout, LONG64 dwDays, LONG64 dwTimeFormat, LONG64 bRefresh);
 
 static const IEPWeatherVtbl IEPWeather_Vtbl = {
     .QueryInterface = epw_Weather_QueryInterface,
@@ -177,6 +182,7 @@ static const IEPWeatherVtbl IEPWeather_Vtbl = {
     .SetProvider = epw_Weather_SetProvider,
     .SetApiKey = epw_Weather_SetApiKey,
     .SetOpenIcons = epw_Weather_SetOpenIcons,
+    .SetOpenDisplay = epw_Weather_SetOpenDisplay,
 };
 
 static inline DWORD epw_Weather_GetTextScaleFactor(EPWeather* _this) { return InterlockedAdd64(&_this->dwTextScaleFactor, 0); }

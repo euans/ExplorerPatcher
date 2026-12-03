@@ -90,4 +90,17 @@ DEFINE_GUID(IID_IEPWeather,
 #define EP_WEATHER_OPENICONS_MATERIAL 3
 #define EP_WEATHER_OPENICONS_MATERIALCOLOR 4
 #define EP_WEATHER_NUM_OPENICONS 5
+
+// Layout, forecast length and clock format of the flyout page (provider_open\ui.js).
+#define EP_WEATHER_LAYOUT_COMPACT 0
+#define EP_WEATHER_LAYOUT_DETAILED 1
+#define EP_WEATHER_LAYOUT_CHART 2
+#define EP_WEATHER_LAYOUT_MINIMAL 3
+#define EP_WEATHER_NUM_LAYOUTS 4
+#define EP_WEATHER_DEFAULT_DAYS 5
+#define EP_WEATHER_IS_FORECAST_DAYS(d) ((d) == 3 || (d) == 5 || (d) == 7 || (d) == 10)
+#define EP_WEATHER_TIMEFMT_SYSTEM 0   // follow Windows' language
+#define EP_WEATHER_TIMEFMT_12H 1
+#define EP_WEATHER_TIMEFMT_24H 2
+#define EP_WEATHER_NUM_TIMEFMTS 3
 #endif

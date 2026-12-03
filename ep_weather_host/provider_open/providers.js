@@ -7,9 +7,13 @@
  *
  *   {
  *     place, tempC, feelsC, text, icon, humidity, windKph, windDir, pressureHpa, precipMm,
+ *     visibilityKm, uvIndex, dewPointC, gustKph,   // optional: null when the source does not provide them
+ *     dewPointEstimated,              // true when dewPointC was calculated from temperature and humidity
+ *     sunriseT, sunsetT,              // today's sunrise and sunset (same time convention as nowLocal), or null
  *     nowLocal,                       // location-local "wall clock" time, see note below
- *     hourly: [{ t, tempC, icon, pop }],
- *     daily:  [{ t, hiC, loC, icon, pop, text }],
+ *     hourly: [{ t, tempC, icon, pop, precipMm, windKph }],   // next 24 hours; precipMm, windKph optional; 3-hourly for some sources
+ *     hourlyAll: [...],               // the same entries for every hour the source gave (the chart layout shows any day)
+ *     daily:  [{ t, hiC, loC, icon, pop, text }],             // as many days as the source gives, up to cfg.days
  *     source: { name, url }
  *   }
  *
@@ -66,6 +70,14 @@
     const enc = encodeURIComponent;
     const num = (v) => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
     const fToC = (f) => (f - 32) * 5 / 9;
+
+    // Dew point (Magnus formula) from temperature in C and relative humidity in percent.
+    function dewPoint(tC, rh) {
+        if (typeof tC !== 'number' || typeof rh !== 'number' || !isFinite(tC) || !isFinite(rh) || rh <= 0 || rh > 100) return null;
+        const a = 17.62, b = 243.12;
+        const g = Math.log(rh / 100) + a * tC / (b + tC);
+        return b * g / (a - g);
+    }
     const pad2 = (n) => (n < 10 ? '0' : '') + n;
 
     // "2026-10-09T14:00", "2026-10-09 14:00", "2026-10-9 2:30" or offset ISO strings -> pseudo-UTC ms.
@@ -308,23 +320,31 @@
     async function openMeteo(cfg) {
         const loc = await resolveLocation(cfg);
         const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
-            '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m' +
-            '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
-            '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
-            '&timezone=auto&forecast_days=7&wind_speed_unit=kmh';
+            '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+            '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,visibility,uv_index,dew_point_2m' +
+            '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
+            '&timezone=auto&forecast_days=' + Math.min(16, Math.max(3, cfg.days || 5)) + '&wind_speed_unit=kmh';
         const r = await getJSON(url);
         const c = r.current;
         const cond = fromWMO(c.weather_code, c.is_day);
         const hourly = r.hourly.time.map((iso, i) => ({
             t: wallClock(iso), tempC: r.hourly.temperature_2m[i], pop: num(r.hourly.precipitation_probability[i]),
+            precipMm: num(r.hourly.precipitation[i]), windKph: num(r.hourly.wind_speed_10m[i]),
             icon: fromWMO(r.hourly.weather_code[i], r.hourly.is_day[i]).icon
         }));
         const nowLocal = wallClock(c.time);
+        // Visibility, UV index and dew point only come as hourly series: take the current hour.
+        const at = r.hourly.time.indexOf(String(c.time).slice(0, 13) + ':00');
+        const hr = (arr) => (at >= 0 && arr) ? num(arr[at]) : null;
+        const vis = hr(r.hourly.visibility);
         return {
             place: loc.name, tempC: c.temperature_2m, feelsC: c.apparent_temperature, text: cond.text, icon: cond.icon,
             humidity: c.relative_humidity_2m, windKph: c.wind_speed_10m, windDir: c.wind_direction_10m,
             pressureHpa: c.pressure_msl, precipMm: c.precipitation, nowLocal,
-            hourly: upcoming(hourly, nowLocal, 24),
+            visibilityKm: vis === null ? null : vis / 1000, uvIndex: hr(r.hourly.uv_index), dewPointC: hr(r.hourly.dew_point_2m),
+            gustKph: num(c.wind_gusts_10m),
+            sunriseT: r.daily.sunrise ? wallClock(r.daily.sunrise[0]) : null, sunsetT: r.daily.sunset ? wallClock(r.daily.sunset[0]) : null,
+            hourly: upcoming(hourly, nowLocal, 25), hourlyAll: hourly,
             daily: r.daily.time.map((iso, i) => {
                 const d = fromWMO(r.daily.weather_code[i], 1);
                 return {
@@ -359,9 +379,11 @@
 
         const tempOf = (period) => period.temperatureUnit === 'F' ? fToC(period.temperature) : period.temperature;
         const hrPeriods = hr.properties.periods;
+        // "10 mph" or "5 to 10 mph" -> km/h (the larger figure)
+        const mphToKph = (s) => { const n = (String(s || '').match(/\d+/g) || []).map(Number); return n.length ? Math.max.apply(null, n) * 1.609 : null; };
         const hourly = hrPeriods.map(h => ({
             t: wallClock(h.startTime), tempC: tempOf(h), pop: num(h.probabilityOfPrecipitation && h.probabilityOfPrecipitation.value),
-            icon: fromText(h.shortForecast, h.isDaytime)
+            windKph: mphToKph(h.windSpeed), icon: fromText(h.shortForecast, h.isDaytime)
         }));
         const nowLocal = hourly.length ? hourly[0].t : wallClock(new Date().toISOString());
         const isDay = hrPeriods.length ? hrPeriods[0].isDaytime : true;
@@ -396,7 +418,9 @@
             humidity: obs.relativeHumidity && obs.relativeHumidity.value,
             windKph: obs.windSpeed && obs.windSpeed.value, windDir: obs.windDirection && obs.windDirection.value,
             pressureHpa: obs.barometricPressure && obs.barometricPressure.value !== null ? obs.barometricPressure.value / 100 : null,
-            feelsC: obs.windChill && obs.windChill.value !== null ? obs.windChill.value : (obs.heatIndex && obs.heatIndex.value)
+            feelsC: obs.windChill && obs.windChill.value !== null ? obs.windChill.value : (obs.heatIndex && obs.heatIndex.value),
+            visibilityKm: obs.visibility && obs.visibility.value !== null ? obs.visibility.value / 1000 : null,
+            dewPointC: obs.dewpoint && obs.dewpoint.value, gustKph: obs.windGust && obs.windGust.value
         } : {
             tempC: tempOf(first), text: first.shortForecast || '', humidity: first.relativeHumidity && first.relativeHumidity.value,
             windKph: windMatch ? +windMatch[1] * 1.609 : null, windDir: null, pressureHpa: null, feelsC: null
@@ -406,7 +430,8 @@
             place: rel ? rel.city + ', ' + rel.state : loc.name, tempC: cur.tempC, feelsC: num(cur.feelsC), text,
             icon: fromText(text, isDay), humidity: num(cur.humidity), windKph: num(cur.windKph), windDir: num(cur.windDir),
             pressureHpa: num(cur.pressureHpa), precipMm: null, nowLocal,
-            hourly: upcoming(hourly, nowLocal, 24),
+            visibilityKm: num(cur.visibilityKm), uvIndex: null, dewPointC: num(cur.dewPointC), gustKph: num(cur.gustKph),
+            hourly: upcoming(hourly, nowLocal, 25), hourlyAll: hourly,
             daily: Array.from(days.values()).filter(d => d.icon).slice(0, 7).map(d => Object.assign(d, { icon: d.icon })),
             source: { name: 'National Weather Service', url: 'https://www.weather.gov/' }
         };
@@ -450,7 +475,8 @@
             const hhmm = String(h.time).padStart(4, '0');
             const t = Date.parse(d.date + 'T00:00Z') + (+hhmm.slice(0, 2) * 60 + +hhmm.slice(2)) * 60000;
             hourly.push({
-                t, tempC: +h.tempC, pop: num(h.chanceofrain),
+                t, tempC: +h.tempC, pop: num(h.chanceofrain), precipMm: num(h.precipMM), windKph: num(h.windspeedKmph),
+                dewPointC: num(h.DewPointC), gustKph: num(h.WindGustKmph),
                 icon: fromWWO(+h.weatherCode, isDayAt(t)).icon
             });
         }));
@@ -458,11 +484,16 @@
         const lang = (cfg.lang || 'en').toLowerCase().slice(0, 2);
         const localized = cc['lang_' + lang] ? val(cc['lang_' + lang]) : null;
         const cond = fromWWO(+cc.weatherCode, isDayAt(nowLocal), localized || val(cc.weatherDesc));
+        const nowHr = upcoming(hourly, nowLocal, 1)[0] || {};   // dew point and gusts come as 3-hourly values
+        const sunAt = (date, which) => (astro[date] && astro[date][which] !== null && astro[date][which] !== undefined) ? Date.parse(date + 'T00:00Z') + astro[date][which] * 60000 : null;
         return {
             place, tempC: +cc.temp_C, feelsC: num(cc.FeelsLikeC), text: cond.text, icon: cond.icon,
             humidity: num(cc.humidity), windKph: num(cc.windspeedKmph), windDir: num(cc.winddirDegree),
             pressureHpa: num(cc.pressure), precipMm: num(cc.precipMM), nowLocal,
-            hourly: upcoming(hourly, nowLocal, 12),
+            visibilityKm: num(cc.visibility), uvIndex: num(cc.uvIndex),
+            sunriseT: sunAt(r.weather[0].date, 'rise'), sunsetT: sunAt(r.weather[0].date, 'set'),
+            dewPointC: num(nowHr.dewPointC), gustKph: num(nowHr.gustKph),
+            hourly: upcoming(hourly, nowLocal, 24), hourlyAll: hourly,
             daily: r.weather.map(d => {
                 const noon = d.hourly.find(h => String(h.time) === '1200') || d.hourly[Math.floor(d.hourly.length / 2)];
                 const w = fromWWO(+noon.weatherCode, true);
@@ -509,7 +540,8 @@
 
         const slots = fc.list.map(e => ({
             t: local(e.dt), tempC: e.main.temp, pop: Math.round((e.pop || 0) * 100), id: e.weather[0].id,
-            code: e.weather[0].icon, text: e.weather[0].description, hi: e.main.temp_max, lo: e.main.temp_min
+            code: e.weather[0].icon, text: e.weather[0].description, hi: e.main.temp_max, lo: e.main.temp_min,
+            precipMm: ((e.rain && e.rain['3h']) || 0) + ((e.snow && e.snow['3h']) || 0), windKph: e.wind ? e.wind.speed * 3.6 : null
         }));
         const days = new Map();
         slots.forEach(s => {
@@ -525,7 +557,12 @@
             tempC: cur.main.temp, feelsC: cur.main.feels_like, text: cap(w.description), icon: fromOWM(w.id, w.icon),
             humidity: cur.main.humidity, windKph: cur.wind ? cur.wind.speed * 3.6 : null, windDir: cur.wind ? cur.wind.deg : null,
             pressureHpa: cur.main.pressure, precipMm: cur.rain ? cur.rain['1h'] || null : null, nowLocal,
-            hourly: slots.slice(0, 12).map(s => ({ t: s.t, tempC: s.tempC, pop: s.pop, icon: fromOWM(s.id, s.code) })),
+            // The free API has no UV index or dew point (the dew point is calculated by fetchWeather).
+            visibilityKm: typeof cur.visibility === 'number' ? cur.visibility / 1000 : null, uvIndex: null, dewPointC: null,
+            gustKph: cur.wind && typeof cur.wind.gust === 'number' ? cur.wind.gust * 3.6 : null,
+            sunriseT: cur.sys && cur.sys.sunrise ? local(cur.sys.sunrise) : null, sunsetT: cur.sys && cur.sys.sunset ? local(cur.sys.sunset) : null,
+            hourly: slots.slice(0, 12).map(s => ({ t: s.t, tempC: s.tempC, pop: s.pop, precipMm: s.precipMm, windKph: s.windKph, icon: fromOWM(s.id, s.code) })),
+            hourlyAll: slots.map(s => ({ t: s.t, tempC: s.tempC, pop: s.pop, precipMm: s.precipMm, windKph: s.windKph, icon: fromOWM(s.id, s.code) })),
             daily: Array.from(days.values()).map(d => ({
                 t: d.t, hiC: d.hiC, loC: d.loC, pop: d.pop, icon: fromOWM(d.best.s.id, d.best.s.code.replace('n', 'd')),
                 text: cap(d.best.s.text)
@@ -550,7 +587,7 @@
         let r;
         try {
             r = await getJSON('https://api.weatherapi.com/v1/forecast.json?key=' + enc(cfg.apiKey) + '&q=' + enc(q) +
-                '&days=7&aqi=no&alerts=no&lang=' + enc((cfg.lang || 'en').toLowerCase()));
+                '&days=' + Math.min(14, cfg.days || 5) + '&aqi=no&alerts=no&lang=' + enc((cfg.lang || 'en').toLowerCase()));
         } catch (e) {
             const code = e.body && e.body.error && e.body.error.code;
             if (code === 1006) throw new EPWError('location', 'WeatherAPI.com could not find "' + cfg.term + '"');
@@ -563,10 +600,14 @@
         const isDay = !!c.is_day;
         const nowLocal = wallClock(r.location.localtime);
         const cond = (cd) => fromWWO(cd.code - 887, isDay, null);
+        const sunOf = (day, key) => {
+            const m = day && day.astro ? clock12(day.astro[key]) : null;
+            return m === null ? null : Date.parse(day.date + 'T00:00Z') + m * 60000;
+        };
         const hourly = [];
         r.forecast.forecastday.forEach(d => d.hour.forEach(h => {
             hourly.push({
-                t: wallClock(h.time), tempC: h.temp_c, pop: num(h.chance_of_rain),
+                t: wallClock(h.time), tempC: h.temp_c, pop: num(h.chance_of_rain), precipMm: num(h.precip_mm), windKph: num(h.wind_kph),
                 icon: fromWWO(h.condition.code - 887, !!h.is_day).icon
             });
         }));
@@ -575,7 +616,9 @@
             tempC: c.temp_c, feelsC: c.feelslike_c, text: c.condition.text, icon: cond(c.condition).icon,
             humidity: c.humidity, windKph: c.wind_kph, windDir: c.wind_degree, pressureHpa: c.pressure_mb,
             precipMm: c.precip_mm, nowLocal,
-            hourly: upcoming(hourly, nowLocal, 24),
+            visibilityKm: num(c.vis_km), uvIndex: num(c.uv), dewPointC: num(c.dewpoint_c), gustKph: num(c.gust_kph),
+            sunriseT: sunOf(r.forecast.forecastday[0], 'sunrise'), sunsetT: sunOf(r.forecast.forecastday[0], 'sunset'),
+            hourly: upcoming(hourly, nowLocal, 25), hourlyAll: hourly,
             daily: r.forecast.forecastday.map(d => ({
                 t: wallClock(d.date), hiC: d.day.maxtemp_c, loC: d.day.mintemp_c,
                 pop: Math.max(num(d.day.daily_chance_of_rain) || 0, num(d.day.daily_chance_of_snow) || 0),
@@ -602,17 +645,24 @@
         const cfg = Object.assign({}, input, {
             lang: String(input.lang || 'en').slice(0, 2).toLowerCase(),
             term: String(input.term || '').trim(),
-            apiKey: String(input.apiKey || '').trim()
+            apiKey: String(input.apiKey || '').trim(),
+            days: [3, 5, 7, 10].indexOf(+input.days) >= 0 ? +input.days : 5
         });
         const model = await adapter(cfg);
         if (typeof model.tempC !== 'number' || !isFinite(model.tempC)) throw new EPWError('network', 'The provider returned no temperature');
+        if (model.dewPointC === null || model.dewPointC === undefined) {
+            const dp = dewPoint(model.tempC, model.humidity);
+            model.dewPointC = dp;
+            model.dewPointEstimated = dp !== null;
+        }
+        model.daily = (model.daily || []).slice(0, cfg.days);
         if (ICON_KEYS.indexOf(model.icon) < 0) model.icon = 'cloudy';
         return model;
     }
 
     const api = {
         PROVIDER, NEEDS_KEY, ICON_KEYS, EPWError, fetchWeather,
-        _internal: { zoneNow, fromWMO, fromWWO, fromOWM, fromText, wallClock, clock12, geocode, upcoming, dayIcon }
+        _internal: { zoneNow, fromWMO, fromWWO, fromOWM, fromText, wallClock, clock12, geocode, upcoming, dayIcon, dewPoint }
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.EPW = api;

@@ -16,7 +16,12 @@
     const EN = {
         ui: {
             feels: 'Feels like', humidity: 'Humidity', wind: 'Wind', pressure: 'Pressure', now: 'Now', today: 'Today',
-            dataBy: 'Weather data by ', updated: 'Updated ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+            dataBy: 'Weather data by ', updated: 'Updated ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+            visibility: 'Visibility', uv: 'UV index', dewPoint: 'Dew point', precip: 'Precipitation',
+            low: 'Low', high: 'High',
+            sunrise: 'Sunrise', sunset: 'Sunset',
+            temperature: 'Temperature', gusts: 'gusts',
+            barNote: "Bars show each day's low to high on one shared scale ({lo} to {hi})."
         },
         cond: null
     };
@@ -39,7 +44,12 @@
     const LANGS = {
         de: pack({
             feels: 'Gefühlt', humidity: 'Luftfeuchte', wind: 'Wind', pressure: 'Luftdruck', now: 'Jetzt', today: 'Heute',
-            dataBy: 'Wetterdaten von ', updated: 'Aktualisiert ', dirs: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW']
+            dataBy: 'Wetterdaten von ', updated: 'Aktualisiert ', dirs: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'],
+            low: 'Tiefst', high: 'Höchst',
+            sunrise: 'Sonnenaufgang', sunset: 'Sonnenuntergang',
+            visibility: 'Sichtweite', uv: 'UV-Index', dewPoint: 'Taupunkt', precip: 'Niederschlag',
+            temperature: 'Temperatur', gusts: 'Böen',
+            barNote: 'Die Balken zeigen Tiefst- bis Höchstwert jedes Tages auf einer gemeinsamen Skala ({lo} bis {hi}).',
         }, [
             'Klar', 'Überwiegend klar', 'Teils bewölkt', 'Bedeckt', 'Nebel', 'Reifnebel', 'Leichter Nieselregen', 'Nieselregen',
             'Starker Nieselregen', 'Gefrierender Nieselregen', 'Starker gefrierender Nieselregen', 'Leichter Regen', 'Regen',
@@ -50,7 +60,12 @@
         ]),
         fr: pack({
             feels: 'Ressenti', humidity: 'Humidité', wind: 'Vent', pressure: 'Pression', now: 'Maint.', today: 'Aujourd’hui',
-            dataBy: 'Données météo : ', updated: 'Mis à jour ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
+            dataBy: 'Données météo : ', updated: 'Mis à jour ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+            low: 'Min.', high: 'Max.',
+            sunrise: 'Lever du soleil', sunset: 'Coucher du soleil',
+            visibility: 'Visibilité', uv: 'Indice UV', dewPoint: 'Point de rosée', precip: 'Précipitations',
+            temperature: 'Température', gusts: 'rafales',
+            barNote: 'Les barres montrent le minimum et le maximum de chaque jour sur une échelle commune ({lo} à {hi}).',
         }, [
             'Dégagé', 'Plutôt dégagé', 'Partiellement nuageux', 'Couvert', 'Brouillard', 'Brouillard givrant', 'Bruine légère',
             'Bruine', 'Forte bruine', 'Bruine verglaçante', 'Forte bruine verglaçante', 'Pluie légère', 'Pluie', 'Forte pluie',
@@ -60,7 +75,12 @@
         ]),
         es: pack({
             feels: 'Sensación', humidity: 'Humedad', wind: 'Viento', pressure: 'Presión', now: 'Ahora', today: 'Hoy',
-            dataBy: 'Datos meteorológicos de ', updated: 'Actualizado ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
+            dataBy: 'Datos meteorológicos de ', updated: 'Actualizado ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+            low: 'Mín.', high: 'Máx.',
+            sunrise: 'Amanecer', sunset: 'Atardecer',
+            visibility: 'Visibilidad', uv: 'Índice UV', dewPoint: 'Punto de rocío', precip: 'Precipitación',
+            temperature: 'Temperatura', gusts: 'rachas',
+            barNote: 'Las barras muestran la mínima y la máxima de cada día en una escala común ({lo} a {hi}).',
         }, [
             'Despejado', 'Mayormente despejado', 'Parcialmente nublado', 'Nublado', 'Niebla', 'Niebla engelante',
             'Llovizna ligera', 'Llovizna', 'Llovizna intensa', 'Llovizna helada', 'Llovizna helada intensa', 'Lluvia ligera',
@@ -71,7 +91,12 @@
         ]),
         it: pack({
             feels: 'Percepita', humidity: 'Umidità', wind: 'Vento', pressure: 'Pressione', now: 'Adesso', today: 'Oggi',
-            dataBy: 'Dati meteo di ', updated: 'Aggiornato ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO']
+            dataBy: 'Dati meteo di ', updated: 'Aggiornato ', dirs: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+            low: 'Min', high: 'Max',
+            sunrise: 'Alba', sunset: 'Tramonto',
+            visibility: 'Visibilità', uv: 'Indice UV', dewPoint: 'Punto di rugiada', precip: 'Precipitazioni',
+            temperature: 'Temperatura', gusts: 'raffiche',
+            barNote: 'Le barre mostrano minima e massima di ogni giorno su una scala comune ({lo} a {hi}).',
         }, [
             'Sereno', 'Prevalentemente sereno', 'Parzialmente nuvoloso', 'Coperto', 'Nebbia', 'Nebbia con brina',
             'Pioviggine leggera', 'Pioviggine', 'Pioviggine intensa', 'Pioviggine gelata', 'Pioviggine gelata intensa',
@@ -82,7 +107,12 @@
         ]),
         pt: pack({
             feels: 'Sensação', humidity: 'Umidade', wind: 'Vento', pressure: 'Pressão', now: 'Agora', today: 'Hoje',
-            dataBy: 'Dados meteorológicos de ', updated: 'Atualizado ', dirs: ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO']
+            dataBy: 'Dados meteorológicos de ', updated: 'Atualizado ', dirs: ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'],
+            low: 'Mín.', high: 'Máx.',
+            sunrise: 'Nascer do sol', sunset: 'Pôr do sol',
+            visibility: 'Visibilidade', uv: 'Índice UV', dewPoint: 'Ponto de orvalho', precip: 'Precipitação',
+            temperature: 'Temperatura', gusts: 'rajadas',
+            barNote: 'As barras mostram a mínima e a máxima de cada dia numa escala comum ({lo} a {hi}).',
         }, [
             'Limpo', 'Predominantemente limpo', 'Parcialmente nublado', 'Encoberto', 'Nevoeiro', 'Nevoeiro com geada',
             'Garoa leve', 'Garoa', 'Garoa forte', 'Garoa congelante', 'Garoa congelante forte', 'Chuva leve', 'Chuva',
@@ -93,7 +123,12 @@
         ]),
         nl: pack({
             feels: 'Voelt als', humidity: 'Vochtigheid', wind: 'Wind', pressure: 'Luchtdruk', now: 'Nu', today: 'Vandaag',
-            dataBy: 'Weergegevens van ', updated: 'Bijgewerkt ', dirs: ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW']
+            dataBy: 'Weergegevens van ', updated: 'Bijgewerkt ', dirs: ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'],
+            low: 'Laag', high: 'Hoog',
+            sunrise: 'Zonsopgang', sunset: 'Zonsondergang',
+            visibility: 'Zicht', uv: 'UV-index', dewPoint: 'Dauwpunt', precip: 'Neerslag',
+            temperature: 'Temperatuur', gusts: 'windstoten',
+            barNote: 'De balken tonen de laagste en hoogste temperatuur van elke dag op één schaal ({lo} tot {hi}).',
         }, [
             'Helder', 'Overwegend helder', 'Half bewolkt', 'Bewolkt', 'Mist', 'Rijpmist', 'Lichte motregen', 'Motregen',
             'Zware motregen', 'IJzelachtige motregen', 'Zware ijzelachtige motregen', 'Lichte regen', 'Regen', 'Zware regen',

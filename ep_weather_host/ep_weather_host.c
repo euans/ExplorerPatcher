@@ -708,6 +708,7 @@ HRESULT STDMETHODCALLTYPE ICoreWebView2_ExecuteScriptCompleted(GenericObjectWith
                                                 }
                                                 int h = _wtoi(wszHeight);
                                                 int ch = MulDiv(h, EP_WEATHER_HEIGHT, 367);
+                                                InterlockedExchange64(&_this->dwPageHeight, ch); // the layouts and forecast lengths differ in height
                                                 UINT dpi = GetDpiForWindow(_this->hWnd);
                                                 DWORD dwTextScaleFactor = epw_Weather_GetTextScaleFactor(_this);
                                                 DWORD dwZoomFactor = epw_Weather_GetZoomFactor(_this);
@@ -970,7 +971,7 @@ LRESULT CALLBACK epw_Weather_WindowProc(_In_ HWND hWnd, _In_ UINT uMsg, _In_ WPA
         // The pages are loaded with NavigateToString, so which one is showing is tracked explicitly.
         BOOL bIsErrorPage = (BOOL)InterlockedAdd64(&_this->bShowingErrorPage, 0);
         RECT rcAdj;
-        SetRect(&rcAdj, 0, 0, MulDiv(MulDiv(MulDiv(EP_WEATHER_WIDTH, dpi, 96), dwTextScaleFactor, 100), dwZoomFactor, 100), MulDiv(MulDiv(MulDiv((bIsErrorPage ? EP_WEATHER_HEIGHT_ERROR : EP_WEATHER_HEIGHT), dpi, 96), dwTextScaleFactor, 100), dwZoomFactor, 100));
+        SetRect(&rcAdj, 0, 0, MulDiv(MulDiv(MulDiv(EP_WEATHER_WIDTH, dpi, 96), dwTextScaleFactor, 100), dwZoomFactor, 100), MulDiv(MulDiv(MulDiv((bIsErrorPage ? EP_WEATHER_HEIGHT_ERROR : (InterlockedAdd64(&_this->dwPageHeight, 0) > 0 ? (int)InterlockedAdd64(&_this->dwPageHeight, 0) : EP_WEATHER_HEIGHT)), dpi, 96), dwTextScaleFactor, 100), dwZoomFactor, 100));
         AdjustWindowRectExForDpi(&rcAdj, epw_Weather_GetStyle(_this) & ~WS_OVERLAPPED, epw_Weather_HasMenuBar(_this), epw_Weather_GetExtendedStyle(_this), dpi);
         SetWindowPos(_this->hWnd, NULL, 0, 0, rcAdj.right - rcAdj.left, rcAdj.bottom - rcAdj.top, SWP_NOMOVE | SWP_NOSENDCHANGING);
         if (_this->cntResizeWindow == 7)
@@ -1393,6 +1394,26 @@ HRESULT STDMETHODCALLTYPE epw_Weather_SetOpenIcons(EPWeather* _this, LONG64 dwTa
     LONG64 dwOldTaskbar = InterlockedExchange64(&_this->dwOpenIconsTaskbar, dwTaskbar);
     LONG64 dwOldFlyout = InterlockedExchange64(&_this->dwOpenIconsFlyout, dwFlyout);
     if (bRefresh && (dwOldTaskbar != dwTaskbar || dwOldFlyout != dwFlyout) && _this->hWnd &&
+        EP_WEATHER_IS_OPEN_PROVIDER(InterlockedAdd64(&_this->dwProvider, 0)))
+    {
+        PostMessageW(_this->hWnd, EP_WEATHER_WM_FETCH_DATA, 0, 0);
+    }
+    return S_OK;
+}
+
+// Chooses the layout of the flyout page, how many forecast days it lists and the clock format. They are part of the
+// page, so a refresh rebuilds it.
+HRESULT STDMETHODCALLTYPE epw_Weather_SetOpenDisplay(EPWeather* _this, LONG64 dwLayout, LONG64 dwDays, LONG64 dwTimeFormat, LONG64 bRefresh)
+{
+    if (dwLayout < 0 || dwLayout >= EP_WEATHER_NUM_LAYOUTS || !EP_WEATHER_IS_FORECAST_DAYS(dwDays) ||
+        dwTimeFormat < 0 || dwTimeFormat >= EP_WEATHER_NUM_TIMEFMTS)
+    {
+        return E_INVALIDARG;
+    }
+    LONG64 dwOldLayout = InterlockedExchange64(&_this->dwOpenLayout, dwLayout);
+    LONG64 dwOldDays = InterlockedExchange64(&_this->dwOpenDays, dwDays);
+    LONG64 dwOldTimeFormat = InterlockedExchange64(&_this->dwOpenTimeFormat, dwTimeFormat);
+    if (bRefresh && (dwOldLayout != dwLayout || dwOldDays != dwDays || dwOldTimeFormat != dwTimeFormat) && _this->hWnd &&
         EP_WEATHER_IS_OPEN_PROVIDER(InterlockedAdd64(&_this->dwProvider, 0)))
     {
         PostMessageW(_this->hWnd, EP_WEATHER_WM_FETCH_DATA, 0, 0);

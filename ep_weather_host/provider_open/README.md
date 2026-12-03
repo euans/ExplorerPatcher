@@ -49,6 +49,28 @@ Under `HKCU\Software\ExplorerPatcher` (also on the Weather page of the settings)
 | `WeatherProvider` | DWORD | 2-6 as in the table above (default 2) |
 | `WeatherOpenIconsTaskbar` | DWORD | icon set of the taskbar widget: 0 colorful (default), 1 white, 2 pixel, 3 Material (white), 4 Material (color) |
 | `WeatherOpenIconsFlyout` | DWORD | icon set of the flyout, same values |
+| `WeatherForecastDays` | DWORD | days listed in the flyout: 3, 5 (default), 7 or 10. A source shows as many as it provides: Open-Meteo 16, National Weather Service 7, OpenWeatherMap (free) 5, WeatherAPI.com (free) 3, wttr.in 3 |
+| `WeatherTimeFormat` | DWORD | clock format of the flyout: 0 follow Windows' language (default), 1 12-hour, 2 24-hour |
+| `WeatherLayout` | DWORD | flyout layout: 0 compact (default), 1 detailed, 2 chart, 3 minimal |
+
+Hovering a day (its row, bar or tile) or an hour shows a tooltip with the temperatures, the chance of precipitation,
+the wind and the condition, so the colour bars do not have to be read on their own.
+
+### Layouts
+
+The page measures its own height and reports it to the host (the `<height>` field of the result), which resizes
+the flyout, so a layout or a longer forecast simply makes the window taller.
+
+* **Compact** - current conditions with four facts, an hourly strip and the daily list.
+* **Detailed** - current conditions with a tile for each fact the source provides (feels like, humidity, wind and
+  gusts, pressure, visibility, UV index, dew point, chance of precipitation), the hourly strip and the daily list
+  (two columns from 7 days up). Tiles are left out when the source has no value; a dew point calculated from
+  temperature and humidity is marked with "≈".
+* **Minimal** - the densest: a one-line summary, every fact in a four-column grid (the detailed layout's facts plus
+  gusts, sunrise and sunset), twelve hours as a table (temperature, chance of precipitation, wind) and one text row per
+  day (condition, chance of precipitation, range bar, high and low). No cards and no large icons.
+* **Chart** - a 24-hour chart with Temperature, Precipitation and Wind tabs, and a tile for each day. Click a day
+  tile to chart that day (when the source gave hourly data for it); click *Today* to go back to the next 24 hours.
 | `WeatherApiKeyOpenWeatherMap` | string | key used when provider 5 is selected |
 | `WeatherApiKeyWeatherApi` | string | key used when provider 6 is selected |
 

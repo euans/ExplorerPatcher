@@ -138,6 +138,10 @@ DWORD dwWeatherProvider = EP_WEATHER_PROVIDER_OPENMETEO;
 // Icon sets (EP_WEATHER_OPENICONS_*) for the taskbar widget and for the flyout.
 DWORD dwWeatherOpenIconsTaskbar = EP_WEATHER_OPENICONS_COLOR;
 DWORD dwWeatherOpenIconsFlyout = EP_WEATHER_OPENICONS_COLOR;
+// Layout, number of forecast days and clock format of the flyout.
+DWORD dwWeatherLayout = EP_WEATHER_LAYOUT_COMPACT;
+DWORD dwWeatherForecastDays = EP_WEATHER_DEFAULT_DAYS;
+DWORD dwWeatherTimeFormat = EP_WEATHER_TIMEFMT_SYSTEM;
 // API keys of the weather providers that need one, indexed by provider id. Stored in the registry (see below),
 // entered through the Weather page of the settings.
 WCHAR wszWeatherApiKeys[EP_WEATHER_NUM_PROVIDERS][MAX_PATH];
@@ -4300,6 +4304,7 @@ SIZE WINAPI PeopleButton_CalculateMinimumSizeHook(void* _this, SIZE* pSz)
                     epw->lpVtbl->SetLanguage(epw, MAX_PATH * sizeof(WCHAR), wszWeatherLanguage);
                     epw->lpVtbl->SetDevMode(epw, dwWeatherDevMode, FALSE);
                     epw->lpVtbl->SetOpenIcons(epw, dwWeatherOpenIconsTaskbar, dwWeatherOpenIconsFlyout, FALSE);
+                    epw->lpVtbl->SetOpenDisplay(epw, dwWeatherLayout, dwWeatherForecastDays, dwWeatherTimeFormat, FALSE);
                     for (int i = 0; i < ARRAYSIZE(WeatherApiKeyValues); i++)
                     {
                         epw->lpVtbl->SetApiKey(epw, WeatherApiKeyValues[i].dwProvider, MAX_PATH * sizeof(WCHAR), wszWeatherApiKeys[WeatherApiKeyValues[i].dwProvider]);
@@ -6667,6 +6672,32 @@ void WINAPI LoadSettings(LPARAM lParam)
         if ((dwWeatherOpenIconsTaskbar != dwOldWeatherOpenIconsTaskbar || dwWeatherOpenIconsFlyout != dwOldWeatherOpenIconsFlyout) && epw)
         {
             epw->lpVtbl->SetOpenIcons(epw, (LONG64)dwWeatherOpenIconsTaskbar, (LONG64)dwWeatherOpenIconsFlyout, TRUE);
+        }
+
+        DWORD dwOldWeatherLayout = dwWeatherLayout;
+        DWORD dwOldWeatherForecastDays = dwWeatherForecastDays;
+        DWORD dwOldWeatherTimeFormat = dwWeatherTimeFormat;
+        dwSize = sizeof(DWORD);
+        if (RegQueryValueExW(hKey, TEXT("WeatherLayout"), 0, NULL, &dwWeatherLayout, &dwSize) != ERROR_SUCCESS
+            || dwWeatherLayout >= EP_WEATHER_NUM_LAYOUTS)
+        {
+            dwWeatherLayout = EP_WEATHER_LAYOUT_COMPACT;
+        }
+        dwSize = sizeof(DWORD);
+        if (RegQueryValueExW(hKey, TEXT("WeatherForecastDays"), 0, NULL, &dwWeatherForecastDays, &dwSize) != ERROR_SUCCESS
+            || !EP_WEATHER_IS_FORECAST_DAYS(dwWeatherForecastDays))
+        {
+            dwWeatherForecastDays = EP_WEATHER_DEFAULT_DAYS;
+        }
+        dwSize = sizeof(DWORD);
+        if (RegQueryValueExW(hKey, TEXT("WeatherTimeFormat"), 0, NULL, &dwWeatherTimeFormat, &dwSize) != ERROR_SUCCESS
+            || dwWeatherTimeFormat >= EP_WEATHER_NUM_TIMEFMTS)
+        {
+            dwWeatherTimeFormat = EP_WEATHER_TIMEFMT_SYSTEM;
+        }
+        if ((dwWeatherLayout != dwOldWeatherLayout || dwWeatherForecastDays != dwOldWeatherForecastDays || dwWeatherTimeFormat != dwOldWeatherTimeFormat) && epw)
+        {
+            epw->lpVtbl->SetOpenDisplay(epw, (LONG64)dwWeatherLayout, (LONG64)dwWeatherForecastDays, (LONG64)dwWeatherTimeFormat, TRUE);
         }
 
         DWORD dwOldWeatherToLeft = dwWeatherToLeft;

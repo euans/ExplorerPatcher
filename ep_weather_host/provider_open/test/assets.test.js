@@ -127,6 +127,7 @@ test('settings strings referenced by the weather entries exist', () => {
     const defs = [...header.matchAll(/#define (IDS_\w+) (\d+)/g)];
     const idToName = new Map(defs.map(m => [m[2], m[1]]));
     assert.equal(new Set(defs.map(m => m[2])).size, defs.length, 'duplicate IDS_ number');
+    assert.equal(new Set(defs.map(m => m[1])).size, defs.length, 'duplicate IDS_ name (the later #define would silently replace the earlier one)');
     for (const name of ['settings.reg', 'settings10.reg']) {
         const reg = read(res, name);
         const block = reg.slice(reg.indexOf('"WeatherLocation"=""'), reg.indexOf('"WeatherLayout"') > 0 ? undefined : undefined);
@@ -184,4 +185,45 @@ test('every translation is complete and covers all Open-Meteo condition texts', 
     assert.equal(xx.ui.humidity, 'Humidity');
     assert.equal(xx.translate('Light rain'), 'Light rain');
     assert.equal(xx.translated, false);
+});
+
+
+test('layout, forecast days and time format are wired through every layer', () => {
+    const h = read(host, 'ep_weather.h');
+    for (const [k, v] of Object.entries({ LAYOUT_COMPACT: 0, LAYOUT_DETAILED: 1, LAYOUT_CHART: 2, LAYOUT_MINIMAL: 3, TIMEFMT_SYSTEM: 0, TIMEFMT_12H: 1, TIMEFMT_24H: 2 })) {
+        assert.match(h, new RegExp('#define EP_WEATHER_' + k + '\\s+' + v + '\\b'));
+    }
+    assert.match(h, /#define EP_WEATHER_NUM_LAYOUTS 4/);
+    assert.match(h, /#define EP_WEATHER_NUM_TIMEFMTS 3/);
+    assert.match(h, /EP_WEATHER_IS_FORECAST_DAYS\(d\) \(\(d\) == 3 \|\| \(d\) == 5 \|\| \(d\) == 7 \|\| \(d\) == 10\)/);
+    const res = path.join(repo, 'ep_gui', 'resources');
+    const header = read(res, 'EPSettingsResources.h');
+    const rc = read(res, 'lang', 'ep_gui.en-US.rc');
+    for (const name of ['settings.reg', 'settings10.reg']) {
+        const reg = read(res, name);
+        assert.match(reg, /;c 4 %R:1579%\r?\n;x 3 %R:1580%\r?\n;x 5 %R:1581%\r?\n;x 7 %R:1582%\r?\n;x 10 %R:1583%\r?\n"WeatherForecastDays"=dword:00000005/);
+        assert.match(reg, /;c 3 %R:1584%\r?\n;x 0 %R:1585%\r?\n;x 1 %R:1586%\r?\n;x 2 %R:1587%\r?\n"WeatherTimeFormat"=dword:00000000/);
+        assert.match(reg, /;c 4 %R:1588%\r?\n;x 0 %R:1589%\r?\n;x 1 %R:1590%\r?\n;x 2 %R:1591%\r?\n;x 3 %R:1592%\r?\n"WeatherLayout"=dword:00000000/);
+    }
+    for (let id = 1579; id <= 1592; id++) {
+        const sym = header.match(new RegExp('#define (IDS_\\w+) ' + id + '\\b'));
+        assert.ok(sym, 'no IDS_ for ' + id);
+        assert.match(rc, new RegExp('^\\s+' + sym[1] + '\\s+"', 'm'), sym[1] + ' has no English string');
+    }
+    const dll = read(repo, 'ExplorerPatcher', 'dllmain.c');
+    for (const v of ['WeatherLayout', 'WeatherForecastDays', 'WeatherTimeFormat']) assert.ok(dll.includes('TEXT("' + v + '")'), v);
+    assert.ok(dll.includes('SetOpenDisplay'));
+    const idl = read(repo, 'ep_weather_host_stub', 'ep_weather_host.idl');
+    assert.ok(idl.indexOf('SetOpenDisplay') > idl.indexOf('SetOpenIcons'), 'SetOpenDisplay must stay appended after SetOpenIcons');
+    const c = read(host, 'ep_weather_provider_open.c');
+    for (const k of ['layout', 'days', 'timeFmt']) assert.ok(c.includes('\\"' + k + '\\"'), 'EP_CFG lacks ' + k);
+    const ui = read(open, 'ui.js');
+    for (const k of ['cfg.layout', 'cfg.days', 'cfg.timeFmt']) assert.ok(ui.includes(k), 'ui.js does not read ' + k);
+});
+
+test('the page reports its own height and the host keeps it', () => {
+    const c = read(host, 'ep_weather_host.c');
+    assert.match(c, /InterlockedExchange64\(&_this->dwPageHeight, ch\)/);
+    assert.match(c, /InterlockedAdd64\(&_this->dwPageHeight, 0\) > 0/);       // the resize timer uses it
+    assert.match(read(open, 'ui.js'), /pageHeight = Math\.round\(measure\(\) \* HEIGHT_UNIT\)/);
 });

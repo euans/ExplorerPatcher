@@ -228,6 +228,12 @@ static void epw_Open_AppendConfig(EPWeather* _this, EPWBuf* b)
     epw_Buf_AppendZ(b, InterlockedAdd64(&_this->dwGeolocationMode, 0) ? L"true" : L"false");
     epw_Buf_AppendZ(b, L",\"iconSize\":");
     epw_Buf_AppendInt(b, InterlockedAdd64(&_this->cbx, 0));
+    epw_Buf_AppendZ(b, L",\"layout\":");
+    epw_Buf_AppendInt(b, InterlockedAdd64(&_this->dwOpenLayout, 0));
+    epw_Buf_AppendZ(b, L",\"days\":");
+    epw_Buf_AppendInt(b, InterlockedAdd64(&_this->dwOpenDays, 0));
+    epw_Buf_AppendZ(b, L",\"timeFmt\":");
+    epw_Buf_AppendInt(b, InterlockedAdd64(&_this->dwOpenTimeFormat, 0));
     epw_Buf_AppendZ(b, L",\"textScale\":");
     epw_Buf_AppendInt(b, epw_Weather_GetTextScaleFactor(_this));
     epw_Buf_AppendZ(b, L"};\n");
